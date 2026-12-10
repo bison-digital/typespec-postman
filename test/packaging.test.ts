@@ -98,9 +98,8 @@ describe("the package is configured to publish the way it claims", () => {
 	/**
 	 * **The Postman CLI is a third-party binary that runs with the repository checked out**, so it is
 	 * fetched by version and checked against a recorded digest, never piped from an installer that
-	 * serves whatever is latest. And the job holding the publishing credentials never runs it: the
-	 * binary could otherwise rewrite `dist/` before `pnpm publish`, and provenance would attest the
-	 * result.
+	 * serves whatever is latest. And only the read-only `verify` job runs it: in `pack` it could
+	 * rewrite `dist/` before the tarball is made, and provenance would attest the result.
 	 */
 	it("installs the Postman CLI by version and digest, and never from an installer piped to a shell", () => {
 		for (const name of ["ci.yml", "release.yml"]) {
@@ -115,22 +114,39 @@ describe("the package is configured to publish the way it claims", () => {
 		}
 	});
 
-	it("keeps the Postman CLI out of the job that publishes", () => {
+	it("keeps the Postman CLI out of the jobs that pack and publish", () => {
 		const workflow = readFileSync(join(packageRoot, ".github", "workflows", "release.yml"), "utf8");
-		expect(workflow.indexOf("\n  verify:\n")).toBeGreaterThan(0);
-		expect(workflow.indexOf("\n  publish:\n")).toBeGreaterThan(workflow.indexOf("\n  verify:\n"));
-		const publish = workflow.slice(workflow.indexOf("\n  publish:\n"));
-		// Non-vacuity: the publish job exists, holds the credentials, and needs the verifying job.
-		expect(publish).toMatch(/id-token:\s*write/);
-		expect(publish).toMatch(/needs: verify/);
-		expect(publish).not.toMatch(/pstmn|postman/i);
-		const verify = workflow.slice(
-			workflow.indexOf("\n  verify:\n"),
-			workflow.indexOf("\n  publish:\n"),
+		// The CLI's marks, not the word: the package's own name, `typespec-postman`, is in `publish`.
+		const POSTMAN_CLI = /pstmn|postman-cli|POSTMAN_CLI|\bpostman --/;
+		const order = ["verify", "pack", "publish", "release"];
+		const starts = order.map((job) => workflow.indexOf(`\n  ${job}:\n`));
+		// Non-vacuity: all four jobs exist, in this order.
+		expect(starts[0]).toBeGreaterThan(0);
+		expect(starts).toEqual([...starts].sort((a, b) => a - b));
+		const [verify, pack, publish, release] = order.map((_, i) =>
+			workflow.slice(starts[i], starts[i + 1] ?? workflow.length),
 		);
+
 		expect(verify).toMatch(/sha256sum --check --strict/);
-		expect(verify).not.toMatch(/id-token|contents:\s*write/);
 		expect(verify).toContain("pnpm test");
+		expect(verify).not.toMatch(/id-token|contents:\s*write/);
+
+		expect(pack).toMatch(/needs: verify/);
+		expect(pack).toContain("pnpm pack");
+		expect(pack).not.toMatch(POSTMAN_CLI);
+		expect(pack).not.toMatch(/id-token|contents:\s*write/);
+
+		// The job that holds npm's trust runs nothing of the repository's: it publishes the tarball
+		// `pack` made, from an artifact, and stores no token.
+		expect(publish).toMatch(/needs: pack/);
+		expect(publish).toMatch(/id-token:\s*write/);
+		expect(publish).toMatch(/environment: npm/);
+		expect(publish).not.toMatch(POSTMAN_CLI);
+		expect(publish).not.toMatch(/actions\/checkout|pnpm install|NPM_TOKEN/);
+
+		expect(release).toMatch(/needs: publish/);
+		expect(release).not.toMatch(POSTMAN_CLI);
+		expect(release).not.toMatch(/id-token/);
 	});
 
 	it("runs every gate in CI, by name, including the system suites that need the Postman CLI", () => {
