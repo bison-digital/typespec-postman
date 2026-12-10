@@ -24,6 +24,7 @@ import {
 	type ModelProperty,
 	type OpExample,
 	type Program,
+	resolveEncodedEnumMemberValue,
 	resolveEncodedName,
 	type Scalar,
 	serializeValueAsJson,
@@ -350,12 +351,27 @@ function typeValue(
 			return { value: type.value, example: false };
 		case "Boolean":
 			return { value: type.value, example: false };
+		/**
+		 * **An enum member is sent as the document publishes it**: its `application/json` `@encodedName`,
+		 * else its value, else its name. From TypeSpec 1.18 `@typespec/openapi3` publishes every enum so,
+		 * whatever media type carries it, and a server validating against that document refuses the
+		 * member's declared value.
+		 */
 		case "Enum": {
 			const [member] = type.members.values();
-			return { value: member === undefined ? null : (member.value ?? member.name), example: false };
+			return {
+				value:
+					member === undefined
+						? null
+						: resolveEncodedEnumMemberValue(program, member, "application/json"),
+				example: false,
+			};
 		}
 		case "EnumMember":
-			return { value: type.value ?? type.name, example: false };
+			return {
+				value: resolveEncodedEnumMemberValue(program, type, "application/json"),
+				example: false,
+			};
 		case "Intrinsic":
 			return { value: type.name === "null" ? null : null, example: false };
 		case "Tuple":

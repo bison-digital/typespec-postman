@@ -6,6 +6,36 @@ All notable changes to this package are documented here. The format follows
 generated collection counts as API: a change to what it contains for an unchanged spec is a minor
 version.
 
+## [0.10.0] - 2026-12-10
+
+Breaking: TypeSpec 1.18 is required. From 1.18, `@typespec/openapi3` publishes an enum member renamed
+with `@encodedName("application/json", ...)` as that name, and a tuple as exactly as many values as it
+has positions. The collection's requests and response checks follow that document, so they cannot
+agree with a 1.17 one.
+
+Upgrading: move `@typespec/compiler`, `@typespec/http` and `@typespec/openapi3` to 1.18, and
+`@typespec/versioning`, if you use it, to 0.88, then regenerate the collection. Compiled by 0.9.0
+under TypeSpec 1.17.0 and by this release under 1.18.1, the 66 scenarios of `@typespec/http-specs`
+`0.1.0-alpha.44`, the 67 of `0.1.0-alpha.46` and the 36 fixtures of this package's own suites that
+compile without typespec-http-graphql gave the same collection byte for byte, but for the four
+fixtures holding a tuple in a response or an enum member renamed for JSON.
+
+### Changed, breaking
+
+- **TypeSpec 1.18 or later.** The `@typespec/compiler`, `@typespec/http` and `@typespec/openapi3`
+  peers are `^1.18.0`, and the optional `@typespec/versioning` peer is `^0.88.0`.
+- **An enum member renamed with `@encodedName("application/json", ...)` is sent as that name** in a
+  generated request body, a query parameter and a server variable's value, where its declared value,
+  or its name, was sent. `delayed` renamed `"backorder"` is sent as `"backorder"`, and `high: 1`
+  renamed `"urgent"` as `"urgent"`, the values the 1.18 document lists for those members. Validated
+  against that document, a body carrying the declared value `"delayed"` is refused.
+- **A response check follows the 1.18 document.** A renamed enum member is checked as its encoded
+  name, so a response carrying `"delayed"` fails `Response matches the schema` and one carrying
+  `"backorder"` passes. A tuple of two positions holds exactly two values, so a response with one,
+  three or none fails it.
+- **`typespec-http-graphql` `^0.6.0` as the optional peer**, its TypeSpec 1.18 release.
+- **Built and graded against TypeSpec 1.18.1** and `@typespec/http-specs` `0.1.0-alpha.46`.
+
 ## [0.9.0] - 2026-11-03
 
 A minor, by this file's own rule: a collection changes for an unchanged spec that declares a method

@@ -10,6 +10,7 @@ import addFormats from "ajv-formats";
 import { beforeAll, describe, expect, it } from "vitest";
 import { toDraft07 } from "../../src/draft07.js";
 import { synthesiseBody } from "../../src/values.js";
+import { projectOptionsOf } from "../support/compile.js";
 
 /**
  * **Every response schema the collection checks gives the verdict the document gives.**
@@ -43,8 +44,15 @@ const NO_DOCUMENT: Readonly<Record<string, string>> = {
 interface AjvSix {
 	validate(schema: unknown, data: unknown): boolean;
 }
+const require = createRequire(import.meta.url);
 /** Constructed per assertion with the assertion's options, as chai-postman constructs it. */
-const Ajv6 = createRequire(import.meta.url)("ajv6") as new (options: object) => AjvSix;
+const Ajv6 = require("ajv6") as new (options: object) => AjvSix;
+/**
+ * **The validator Postman runs, by version.** postman-sandbox bundles exactly ajv 6.12.5 (still so in
+ * its 6.9.0). Moved to ajv 8, which no longer takes `unknownFormats` and throws on a format it does
+ * not know, this oracle refused 229 values the document accepts, and pointed at the conversion.
+ */
+const AJV6_VERSION = (require("ajv6/package.json") as { version: string }).version;
 
 function scenarios(): string[] {
 	const found: string[] = [];
@@ -97,8 +105,19 @@ function sources(): { readonly name: string; readonly file: string }[] {
 
 beforeAll(async () => {
 	for (const { name: scenario, file } of sources()) {
-		const program = await compile(NodeHost, file, { noEmit: true });
-		if (program.hasError()) continue;
+		const program = await compile(NodeHost, file, {
+			...(await projectOptionsOf(file)),
+			noEmit: true,
+		});
+		/**
+		 * **A scenario that does not compile is a refusal, named, never a silent skip.** Skipped, it
+		 * left the corpus without a word: `type/union/discriminated/extends` compiled without its own
+		 * `tspconfig.yaml` and none of its bodies was judged, with every arm green.
+		 */
+		if (program.hasError()) {
+			refused.push(scenario);
+			continue;
+		}
 		let records;
 		try {
 			records = await getOpenAPI3(program, { "openapi-versions": ["3.1.0"] });
@@ -227,6 +246,10 @@ beforeAll(async () => {
 }, 1_800_000);
 
 describe("the converted response schemas give the document's verdict under Postman's validator", () => {
+	it("judges with the ajv the Postman sandbox bundles, 6.12.5", () => {
+		expect(AJV6_VERSION).toBe("6.12.5");
+	});
+
 	it("judged the corpus, not a sample of it", () => {
 		// 262 bodies and 1054 values on http-specs alpha.43 when written; set at half.
 		expect(bodies).toBeGreaterThanOrEqual(130);

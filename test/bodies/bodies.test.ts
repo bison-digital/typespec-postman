@@ -19,7 +19,7 @@ let compiled: Compiled;
 let collection: PostmanCollection;
 
 beforeAll(async () => {
-	compiled = await compileFixture(here, "bodies", { outName: "bodies" });
+	compiled = await compileFixture(here, "bodies", { outName: "bodies", openapi: true });
 	collection = compiled.collection();
 }, 180_000);
 
@@ -136,5 +136,30 @@ describe("bodies that are not JSON", () => {
 		expect(
 			codes(compiled).filter((code) => code === "typespec-postman/body-not-runnable"),
 		).toHaveLength(2);
+	});
+});
+
+describe("an enum member renamed for JSON", () => {
+	/** The `enum` openapi3 publishes for one of `Shelf`'s properties, the values a server accepts. */
+	const published = (property: string): unknown => {
+		const document = compiled.document() as unknown as {
+			components: { schemas: Record<string, { properties?: Record<string, { $ref?: string }> }> };
+		};
+		const schemas = document.components.schemas;
+		const ref = schemas["Shelf"]?.properties?.[property]?.$ref;
+		const schema =
+			ref === undefined
+				? schemas["Shelf"]?.properties?.[property]
+				: schemas[ref.split("/").at(-1) ?? ""];
+		return (
+			(schema as { enum?: unknown; const?: unknown } | undefined)?.enum ??
+			(schema as { const?: unknown } | undefined)?.const
+		);
+	};
+
+	it("sends its `application/json` encoded name, the value the document publishes", () => {
+		expect(json("shelve")).toEqual({ stock: "backorder", priority: "urgent", held: "backorder" });
+		expect(published("stock")).toEqual(["backorder", "inStock"]);
+		expect(published("priority")).toEqual(["urgent", 2]);
 	});
 });

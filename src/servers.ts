@@ -3,6 +3,7 @@ import {
 	type ModelProperty,
 	type Namespace,
 	type Program,
+	resolveEncodedEnumMemberValue,
 	serializeValueAsJson,
 } from "@typespec/compiler";
 import { getServers } from "@typespec/http";
@@ -59,9 +60,12 @@ function defaultOf(program: Program, property: ModelProperty): string {
 	}
 	const type = property.type;
 	if (type.kind === "String") return type.value;
+	// As openapi3 lists an enum server variable's values: each member's `application/json` encoded name.
 	if (type.kind === "Enum") {
 		const [member] = type.members.values();
-		return member === undefined ? "" : String(member.value ?? member.name);
+		return member === undefined
+			? ""
+			: String(resolveEncodedEnumMemberValue(program, member, "application/json"));
 	}
 	if (type.kind === "Union") {
 		for (const variant of type.variants.values()) {

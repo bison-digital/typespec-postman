@@ -1,6 +1,12 @@
-import { readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
-import { compile, NodeHost, type Program } from "@typespec/compiler";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
+import {
+	type CompilerOptions,
+	compile,
+	NodeHost,
+	type Program,
+	resolveCompilerOptions,
+} from "@typespec/compiler";
 
 /**
  * Compile one TypeSpec file with this emitter, and optionally the emitters it is graded against.
@@ -49,6 +55,36 @@ export interface CompileOptions {
 	readonly openapiVersions?: readonly string[] | null;
 }
 
+/**
+ * **The compiler options the `tspconfig.yaml` beside `mainFile` declares, or none**: a spec is
+ * compiled as the project its author wrote, config included. From `@typespec/http-specs`
+ * `0.1.0-alpha.46`, `type/union/discriminated/extends` ships one enabling the compiler's
+ * `union-extends` feature, which the compiler otherwise refuses (`union-extends-disabled`) before any
+ * emitter runs, so the corpus suites booked the scenario as one openapi3 cannot publish a document
+ * for. A project using the feature configures it the same way, so the config is read rather than the
+ * scenario excused.
+ *
+ * **Only that directory's file, never one found by walking up**, which would read whatever
+ * `tspconfig.yaml` the machine running the suite has above the corpus or this package.
+ *
+ * What a suite states itself (`emit`, `options`, `outputDir`) is laid over it, so a config declaring
+ * an emitter, as `example/tspconfig.yaml` does, compiles what the suite asks for.
+ */
+export async function projectOptionsOf(mainFile: string): Promise<CompilerOptions> {
+	const directory = dirname(mainFile);
+	if (!existsSync(join(directory, "tspconfig.yaml"))) return {};
+	const [options, diagnostics] = await resolveCompilerOptions(NodeHost, {
+		entrypoint: mainFile,
+		cwd: directory,
+	});
+	if (diagnostics.length > 0) {
+		throw new Error(
+			`${mainFile}: tspconfig.yaml: ${diagnostics.map((each) => String(each.message)).join("; ")}`,
+		);
+	}
+	return options;
+}
+
 export async function compileSpec(
 	mainFile: string,
 	outDir: string,
@@ -68,6 +104,7 @@ export async function compileSpec(
 		...(options.hono === true ? ["typespec-hono"] : []),
 	];
 	const program = await compile(NodeHost, mainFile, {
+		...(await projectOptionsOf(mainFile)),
 		outputDir: outDir,
 		emit,
 		...(options.noEmit === true ? { noEmit: true } : {}),

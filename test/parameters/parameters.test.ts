@@ -1,6 +1,11 @@
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
-import { compileFixture, type PostmanCollection, requestNamed } from "../support/compile.js";
+import {
+	type Compiled,
+	compileFixture,
+	type PostmanCollection,
+	requestNamed,
+} from "../support/compile.js";
 
 /**
  * **Path and query parameters, taken from the resolved operation's URI template.** A whole-segment
@@ -11,8 +16,11 @@ import { compileFixture, type PostmanCollection, requestNamed } from "../support
 const here = fileURLToPath(new URL(".", import.meta.url));
 let collection: PostmanCollection;
 
+let servers: Compiled;
+
 beforeAll(async () => {
 	collection = (await compileFixture(here, "parameters", { outName: "parameters" })).collection();
+	servers = await compileFixture(here, "servers", { outName: "parameters-servers", openapi: true });
 }, 180_000);
 
 const url = (name: string) => requestNamed(collection, name).request?.url;
@@ -86,5 +94,24 @@ describe("query parameters", () => {
 
 	it("percent-encodes a value as form expansion requires", () => {
 		expect(url("formats")?.query).toEqual([{ key: "at", value: "1970-01-01T00%3A00%3A00Z" }]);
+	});
+});
+
+describe("an enum member renamed for JSON", () => {
+	const document = () =>
+		servers.document() as unknown as {
+			servers: { variables: Record<string, { enum: unknown[] }> }[];
+		};
+
+	it("is a server variable's value as its `application/json` encoded name, as the document lists it", () => {
+		const region = servers.collection().variable?.find((variable) => variable.key === "region");
+		expect(region?.value).toBe("eu-west");
+		expect(document().servers[0]?.variables["region"]?.enum).toEqual(["eu-west", "usEast"]);
+	});
+
+	it("is a query parameter's value as its encoded name", () => {
+		expect(requestNamed(servers.collection(), "list").request?.url.query).toEqual([
+			{ key: "region", value: "eu-west" },
+		]);
 	});
 });

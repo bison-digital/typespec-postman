@@ -74,3 +74,9 @@ model Tree { name: string; parent: Tree | null; }
 @route("/form") @post op form(@multipartBody body: { name: HttpPart<string>; avatar: HttpPart<File> }): void;
 
 @route("/urlencoded") @post op urlencoded(@header contentType: "application/x-www-form-urlencoded", @body body: { name: string; age: int32 }): void;
+
+enum Stock { @encodedName("application/json", "backorder") delayed, inStock }
+enum Priority { @encodedName("application/json", "urgent") high: 1, low: 2 }
+model Shelf { stock: Stock; priority: Priority; held: Stock.delayed; }
+
+@route("/shelves") @post op shelve(@body shelf: Shelf): void;

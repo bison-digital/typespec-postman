@@ -50,6 +50,8 @@ jobs:
           "$RUNNER_TEMP/postman-cli/postman" --version
 
       - run: pnpm install --frozen-lockfile
+      # **No known advisory goes unanswered.** It fails on any advisory the lockfile resolves.
+      - run: pnpm audit
       - run: pnpm build
       - run: pnpm test
       # LAST, always: it checks the tests too, and a green suite is not a clean typecheck.

@@ -79,14 +79,26 @@ let requestsSent = 0;
 
 /**
  * Requests no document can accept, named per request. `type/union/discriminated`'s no-envelope
- * variants do not declare the discriminator, so the sealed document forbids the very property the
- * union serialises with: every body fails. It is the inconsistency typespec-http-zod refuses outright.
+ * variants, and those of `type/union/discriminated/extends` whose variants inherit no discriminator
+ * property, do not declare the discriminator, so the sealed document forbids the very property the
+ * union serialises with: every body fails, the scenario's own expected bodies included. It is
+ * openapi3's microsoft/typespec#7141, the inconsistency typespec-http-zod refuses outright.
  */
 const DOCUMENT_REFUSALS: Readonly<Record<string, string>> = {
 	"PUT {{baseUrl}}/type/union/discriminated/no-envelope/default":
-		"the sealed document forbids the discriminator its variants omit",
+		"the sealed document forbids the discriminator its variants omit (microsoft/typespec#7141)",
 	"PUT {{baseUrl}}/type/union/discriminated/no-envelope/custom-discriminator":
-		"the sealed document forbids the discriminator its variants omit",
+		"the sealed document forbids the discriminator its variants omit (microsoft/typespec#7141)",
+	"PUT {{baseUrl}}/type/union/discriminated/extends/injected-discriminator/cat":
+		"the sealed document forbids the discriminator its variants omit (microsoft/typespec#7141)",
+	"PUT {{baseUrl}}/type/union/discriminated/extends/injected-discriminator/dog":
+		"the sealed document forbids the discriminator its variants omit (microsoft/typespec#7141)",
+	"PUT {{baseUrl}}/type/union/discriminated/extends/custom-discriminator/cat":
+		"the sealed document forbids the discriminator its variants omit (microsoft/typespec#7141)",
+	"PUT {{baseUrl}}/type/union/discriminated/extends/custom-discriminator/dog":
+		"the sealed document forbids the discriminator its variants omit (microsoft/typespec#7141)",
+	"PUT {{baseUrl}}/type/union/discriminated/extends/recursive":
+		"the sealed document forbids the discriminator its variants omit (microsoft/typespec#7141)",
 };
 const documentRefused: string[] = [];
 
@@ -108,7 +120,9 @@ const SERVER_REFUSALS: Readonly<Record<string, string>> = {
 	"response/status-code-range":
 		"typespec-http-zod refuses a status code range (unsupported-status-code-range)",
 	"type/union/discriminated":
-		"typespec-http-zod refuses a discriminated union whose variants do not declare the discriminator (undeclared-discriminator)",
+		"typespec-http-zod refuses a discriminated union whose variants do not declare the discriminator (undeclared-discriminator), which openapi3 publishes inconsistently (microsoft/typespec#7141)",
+	"type/union/discriminated/extends":
+		"typespec-http-zod refuses a discriminated union whose variants do not declare the discriminator (undeclared-discriminator, microsoft/typespec#7141), and models of one name declared in sibling namespaces (duplicate-declaration)",
 };
 const serverRefused: Record<string, string> = {};
 

@@ -60,10 +60,12 @@ describe("the package declares what it needs to run outside this checkout", () =
 	/**
 	 * **typespec-http-graphql is read, never imported**: its requests come off the module the compiler
 	 * ran, through `program.emitters`. The peer states which versions publish them, and is optional,
-	 * because only a spec with a GraphQL surface has any.
+	 * because only a spec with a GraphQL surface has any. Only 0.6, its TypeSpec 1.18 release: 0.5 and
+	 * earlier follow the 1.17 document, where an enum member renamed for JSON stands for its declared
+	 * value, which the requests this release writes no longer send.
 	 */
 	it("names typespec-http-graphql as an optional peer it never imports", () => {
-		expect(manifest.peerDependencies?.["typespec-http-graphql"]).toBe("^0.4.1 || ^0.5.0");
+		expect(manifest.peerDependencies?.["typespec-http-graphql"]).toBe("^0.6.0");
 		expect(manifest.peerDependenciesMeta?.["typespec-http-graphql"]?.optional).toBe(true);
 		expect(imported.has("typespec-http-graphql")).toBe(false);
 	});

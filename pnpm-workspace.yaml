@@ -3,6 +3,7 @@ minimumReleaseAgeExclude:
   - typespec-hono@0.29.0
   - typespec-hono@0.30.0
   - typespec-hono@0.31.0
+  - typespec-hono@0.32.0
   - zod@4.6.2
   - "@typespec/asset-emitter@0.79.3"
   - "@typespec/compiler@1.17.0"
@@ -21,7 +22,37 @@ minimumReleaseAgeExclude:
   - typespec-http-zod@0.32.0
   - typespec-http-zod@0.33.0
   - typespec-http-zod@0.34.0
+  - typespec-http-zod@0.35.0
   - typespec-http-graphql@0.3.0
   - typespec-http-graphql@0.3.1
   - typespec-http-graphql@0.4.1
   - typespec-http-graphql@0.5.0
+  - typespec-http-graphql@0.6.0
+
+# **js-yaml and yaml at fixed patches.** openapi-to-postmanv2, Postman's own importer, which
+# `test/reference/importer.test.ts` runs as an oracle, pins js-yaml to exactly 4.3.0 and yaml to
+# exactly 1.10.2; 4.3.2 and 1.10.3, patches of the same minor, fix their advisories. Drop these once
+# an openapi-to-postmanv2 release takes them.
+overrides:
+  "js-yaml@4.3.0": "4.3.2"
+  "yaml@1.10.2": "1.10.3"
+
+# uuid's and faker's advisories are fixed only in new majors. Both come in only through
+# postman-collection 5.3.1, which openapi-to-postmanv2 6.4.6, its latest, depends on and which pins
+# uuid to exactly 8.3.2 and faker to exactly 5.5.3. Neither advisory is reachable through it: uuid's
+# needs a caller-supplied buffer to a v3, v5 or v6 call, and postman-collection calls only `uuid.v4()`
+# with none; faker's needs a template passed to `helpers.fake`, which postman-collection never calls.
+# The importer runs only in tests, over this repository's own fixtures. Drop these once a
+# postman-collection release takes the new majors.
+#
+# **ajv 6.12.5 is the oracle, so it stays at the version Postman runs.** `ajv6` is the validator
+# `pm.response.to.have.jsonSchema` runs: postman-sandbox, through its latest release, 6.9.0, bundles
+# exactly ajv 6.12.5, and `test/schemas/fidelity.test.ts` holds every converted schema to its verdict.
+# A newer ajv would grade a validator Postman does not run. The advisory, fixed in 6.14.0, needs Ajv
+# constructed with `$data: true`; the oracle never passes it, and judges only this repository's own
+# fixtures. Drop this once a postman-sandbox release bundles ajv 6.14.0 or later.
+auditConfig:
+  ignoreGhsas:
+    - GHSA-w5hq-g745-h8pq
+    - GHSA-qxc2-j82w-r537
+    - GHSA-2g4f-4pwh-qvx6
